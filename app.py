@@ -6,6 +6,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import ai
+import auth
 import cuaca
 import ekspor
 import logika
@@ -29,6 +30,8 @@ def muat_daftar_kota_backend(path_csv="kota_contoh.csv"):
 
 
 # ---------- State ----------
+if "user" not in st.session_state:
+    st.session_state.user = None
 if "riwayat" not in st.session_state:
     st.session_state.riwayat = logika.Tumpukan()   # Stack riwayat pencarian
 if "hasil" not in st.session_state:
@@ -39,9 +42,68 @@ if "input_kota" not in st.session_state:
     st.session_state.input_kota = ""
 if "kota_csv_terpilih" not in st.session_state:
     daftar_awal = muat_daftar_kota_backend("kota_contoh.csv")
-    st.session_state.kota_csv_terpilih = ["Yogyakarta"] if "Yogyakarta" in daftar_awal else (daftar_awal[:1] if daftar_awal else [])
+    st.session_state.kota_csv_terpilih = (
+        ["Yogyakarta"] if "Yogyakarta" in daftar_awal else (daftar_awal[:1] if daftar_awal else [])
+    )
 
 
+def tampilkan_halaman_auth():
+    """Menampilkan antarmuka Login dan Register jika pengguna belum masuk."""
+    _, tengah, _ = st.columns([1, 1.3, 1])
+    with tengah:
+        st.title("🌤️ CuacaAsikk")
+        st.caption("Masuk atau buat akun baru untuk menggunakan Perencana Perjalanan & Aktivitas Berbasis Cuaca.")
+
+        tab_login, tab_register = st.tabs(["Masuk (Login)", "Daftar (Register)"])
+
+        with tab_login:
+            with st.form("form_login"):
+                username = st.text_input("Username")
+                password = st.text_input("Password", type="password")
+                submit_login = st.form_submit_button("Masuk", type="primary", use_container_width=True)
+
+            if submit_login:
+                sukses, hasil_auth = auth.login_user(username, password)
+                if sukses:
+                    st.session_state.user = hasil_auth
+                    st.rerun()
+                else:
+                    st.error(hasil_auth)
+
+        with tab_register:
+            with st.form("form_register"):
+                nama_baru = st.text_input("Nama Lengkap")
+                username_baru = st.text_input("Username (minimal 4 karakter, tanpa spasi)")
+                password_baru = st.text_input("Password (minimal 6 karakter)", type="password")
+                konfirmasi_password = st.text_input("Konfirmasi Password", type="password")
+                submit_register = st.form_submit_button("Daftar Akun", type="primary", use_container_width=True)
+
+            if submit_register:
+                if password_baru != konfirmasi_password:
+                    st.error("Konfirmasi password tidak cocok.")
+                else:
+                    sukses, pesan = auth.register_user(username_baru, nama_baru, password_baru)
+                    if sukses:
+                        st.success(pesan)
+                    else:
+                        st.error(pesan)
+
+
+def logout():
+    """Membersihkan sesi pengguna saat keluar."""
+    st.session_state.user = None
+    st.session_state.hasil = None
+    st.session_state.saran_ai = None
+    st.session_state.riwayat = logika.Tumpukan()
+
+
+# ---------- Gerbang Autentikasi ----------
+if st.session_state.user is None:
+    tampilkan_halaman_auth()
+    st.stop()
+
+
+# ---------- Fungsi Utama Aplikasi ----------
 def ambil_kunci_api():
     try:
         kunci = st.secrets.get("GEMINI_API_KEY")
@@ -99,9 +161,19 @@ def jalankan_pencarian(daftar_kota, jumlah_hari, aktivitas, dorong=True):
 
 # ---------- Sidebar ----------
 with st.sidebar:
+    st.markdown(f"👤 Halo, **{st.session_state.user['nama_lengkap']}**")
+    st.caption(f"@{st.session_state.user['username']}")
+    if st.button("Keluar (Logout)", use_container_width=True):
+        logout()
+        st.rerun()
+
+    st.divider()
     st.header("Pengaturan")
-    aktivitas = st.multiselect("Aktivitas yang diminati", list(logika.PROFIL_AKTIVITAS),
-                               default=["Olahraga luar ruang", "Wisata kota & kuliner"])
+    aktivitas = st.multiselect(
+        "Aktivitas yang diminati",
+        list(logika.PROFIL_AKTIVITAS),
+        default=["Olahraga luar ruang", "Wisata kota & kuliner"],
+    )
     jumlah_hari = st.slider("Jumlah hari prakiraan", 3, 7)
 
     st.subheader("Riwayat pencarian")
@@ -109,8 +181,11 @@ with st.sidebar:
     if semua:
         for item in reversed(semua):
             st.caption("• " + ", ".join(item["kota"]))
-        st.button("⬅ Kembali ke pencarian sebelumnya", on_click=kembali,
-                  disabled=st.session_state.riwayat.ukuran() < 2)
+        st.button(
+            "⬅ Kembali ke pencarian sebelumnya",
+            on_click=kembali,
+            disabled=st.session_state.riwayat.ukuran() < 2,
+        )
     else:
         st.caption("Belum ada riwayat.")
 
@@ -119,7 +194,7 @@ with st.sidebar:
         st.text_input("Masukkan API key (hanya untuk sesi ini)", type="password", key="kunci_manual")
 
 # ---------- Input ----------
-st.title("Perencana Perjalanan & Aktivitas Berbasis Cuaca")
+st.title("🌤️ Perencana Perjalanan & Aktivitas Berbasis Cuaca")
 st.write("Pilih kota dari daftar yang tersedia atau masukkan nama kota secara manual untuk melihat rencana harian dan perbandingan destinasi.")
 
 daftar_kota_backend = muat_daftar_kota_backend("kota_contoh.csv")
@@ -143,7 +218,7 @@ st.text_area(
 kota_manual = [k.strip() for k in st.session_state.input_kota.splitlines() if k.strip()]
 daftar_kota = list(dict.fromkeys(terpilih + kota_manual))
 
-if st.button("Lihat rencana", type="primary"):
+if st.button("Lihat Rencana", type="primary"):
     if not daftar_kota:
         st.error("Pilih atau masukkan minimal satu kota.")
     elif not aktivitas:
