@@ -1,4 +1,3 @@
-"""Integrasi Gemini API: data hasil olahan aplikasi dikirim sebagai konteks."""
 import requests
 
 MODEL_BAWAAN = "gemini-flash-latest"

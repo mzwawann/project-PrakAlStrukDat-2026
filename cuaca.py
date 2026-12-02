@@ -1,4 +1,3 @@
-"""Pengambilan data eksternal dari Open-Meteo (geocoding + prakiraan) dengan cache dictionary."""
 import time
 import requests
 

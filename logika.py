@@ -1,5 +1,3 @@
-"""Struktur data dan algoritma: Stack, Merge Sort, Linear Search, Dictionary (counter), skor aktivitas."""
-
 # Profil kenyamanan tiap aktivitas
 PROFIL_AKTIVITAS = {
     "Olahraga luar ruang":     {"suhu_ideal": (22, 30), "angin_maks": 30, "uv_maks": 8, "bobot_hujan": 1.0},
