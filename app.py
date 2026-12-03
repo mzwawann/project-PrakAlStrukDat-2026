@@ -102,24 +102,6 @@ if st.session_state.user is None:
     tampilkan_halaman_auth()
     st.stop()
 
-
-# ---------- Fungsi Utama Aplikasi ----------
-def ambil_kunci_api():
-    try:
-        kunci = st.secrets.get("GEMINI_API_KEY")
-    except Exception:
-        kunci = None
-    return kunci or os.environ.get("GEMINI_API_KEY") or st.session_state.get("kunci_manual")
-
-
-def ambil_model():
-    try:
-        model = st.secrets.get("GEMINI_MODEL")
-    except Exception:
-        model = None
-    return model or os.environ.get("GEMINI_MODEL") or ai.MODEL_BAWAAN
-
-
 def kembali():
     """Callback tombol Kembali: pop pencarian saat ini lalu muat pencarian sebelumnya."""
     riwayat = st.session_state.riwayat
@@ -163,11 +145,7 @@ def jalankan_pencarian(daftar_kota, jumlah_hari, aktivitas, dorong=True):
 with st.sidebar:
     st.markdown(f"👤 Halo, **{st.session_state.user['nama_lengkap']}**")
     st.caption(f"@{st.session_state.user['username']}")
-    if st.button("Keluar (Logout)", use_container_width=True):
-        logout()
-        st.rerun()
-
-    st.divider()
+    
     st.header("Pengaturan")
     aktivitas = st.multiselect(
         "Aktivitas yang diminati",
@@ -189,10 +167,10 @@ with st.sidebar:
     else:
         st.caption("Belum ada riwayat.")
 
-    if not ambil_kunci_api():
-        st.subheader("API key Gemini")
-        st.text_input("Masukkan API key (hanya untuk sesi ini)", type="password", key="kunci_manual")
-
+    if st.button("Keluar (Logout)", use_container_width=True):
+        logout()
+        st.rerun()
+        
 # ---------- Input ----------
 st.title("🌤️ Perencana Perjalanan & Aktivitas Berbasis Cuaca")
 st.write("Pilih kota dari daftar yang tersedia atau masukkan nama kota secara manual untuk melihat rencana harian dan perbandingan destinasi.")
@@ -287,19 +265,6 @@ if peringkat:
         st.plotly_chart(g3, width="stretch")
         st.success(f"Destinasi terbaik: {peringkat[0]['kota']} (skor {peringkat[0]['skor_rata']}).")
     idx += 1
-
-with tab[idx]:
-    st.write("AI menerima data hasil olahan aplikasi (skor, rencana, peringkat) sebagai konteks.")
-    if st.button("Minta Saran AI"):
-        with st.spinner("Gemini menyusun saran..."):
-            try:
-                prompt = ai.susun_prompt(hasil["aktivitas"], rencana, peringkat)
-                st.session_state.saran_ai = ai.minta_saran(prompt, ambil_kunci_api(), ambil_model())
-            except ai.GagalAI as e:
-                st.error(str(e))
-    if st.session_state.saran_ai:
-        st.markdown(st.session_state.saran_ai)
-idx += 1
 
 with tab[idx]:
     paket = {
