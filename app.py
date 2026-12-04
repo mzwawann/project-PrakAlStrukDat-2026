@@ -85,12 +85,7 @@ def tampilkan_halaman_auth():
     """Menampilkan halaman Register atau Login jika pengguna belum masuk."""
     st.markdown(GAYA_AUTH, unsafe_allow_html=True)
     di_login = st.session_state.halaman == "login"
-    with st.container(key="navbar"):
-        kiri, kanan = st.columns([6, 1], vertical_alignment="center")
-        with kiri:
-            merek()
-        kanan.button("Register" if di_login else "Login", type="primary", key="nav",
-                     on_click=pindah, args=("register" if di_login else "login",), width="stretch")
+   
 
     _, tengah, _ = st.columns([1, 1.1, 1])
     with tengah:
