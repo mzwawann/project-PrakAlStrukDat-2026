@@ -59,7 +59,7 @@ def muat_daftar_kota_backend(path_csv="kota_contoh.csv"):
 
 # ---------- State ----------
 if "halaman" not in st.session_state:
-    st.session_state.halaman = "register"   # alur: register dulu, lalu login
+    st.session_state.halaman = "login"   
 if "user" not in st.session_state:
     st.session_state.user = None
 if "riwayat" not in st.session_state:
