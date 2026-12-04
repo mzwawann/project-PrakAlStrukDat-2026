@@ -135,7 +135,7 @@ def halaman_register():
                 st.rerun()
             else:
                 st.error(pesan)
-    st.button("Already registered?", type="tertiary", on_click=pindah, args=("login",))
+    st.button("Sudah punya akun? Login", type="tertiary", on_click=pindah, args=("login",))
 
 
 def logout():
