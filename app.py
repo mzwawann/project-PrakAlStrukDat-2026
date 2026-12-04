@@ -365,10 +365,14 @@ with tab[idx]:
     }
     if not st.session_state.saran_ai:
         st.caption("Tip: buat Saran AI dulu agar masuk ke laporan.")
-    e1, e2, e3 = st.columns(3)
-    e1.download_button("Unduh PDF", ekspor.ke_pdf(paket), "laporan_cuaca.pdf", "application/pdf")
+    
+    # Buat 4 kolom: 3 kolom kecil untuk tombol, 1 kolom besar sebagai ruang kosong di kanan
+    # Anda bisa menyesuaikan angka [1, 1.1, 1, 4] jika jaraknya dirasa masih kurang pas
+    e1, e2, e3, _ = st.columns([1, 1.1, 1, 4], gap="small")
+    
+    e1.download_button("Unduh PDF", ekspor.ke_pdf(paket), "laporan_cuaca.pdf", "application/pdf", use_container_width=True)
     e2.download_button("Unduh Excel", ekspor.ke_excel(paket), "laporan_cuaca.xlsx",
-                       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    e3.download_button("Unduh JSON", ekspor.ke_json(paket), "laporan_cuaca.json", "application/json")
+                       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
+    e3.download_button("Unduh JSON", ekspor.ke_json(paket), "laporan_cuaca.json", "application/json", use_container_width=True)
 
     
