@@ -247,7 +247,7 @@ if ADA_LOGO:
     )
 else:
     st.title("🌤️ Perencana Perjalanan & Aktivitas Berbasis Cuaca")
-st.write("Pilih kota dari daftar yang tersedia atau masukkan nama kota secara manual untuk melihat rencana harian dan perbandingan destinasi.")
+
 
 daftar_kota_backend = muat_daftar_kota_backend("kota_contoh.csv")
 
