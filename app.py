@@ -1,3 +1,4 @@
+import base64
 import os
 from datetime import datetime
 
@@ -11,7 +12,34 @@ import cuaca
 import ekspor
 import logika
 
-st.set_page_config(page_title="Perencana Cuaca", page_icon="🌤️", layout="wide")
+LOGO = "logo.png"
+ADA_LOGO = os.path.exists(LOGO)
+
+st.set_page_config(page_title="Cuaca Asikk", page_icon=LOGO if ADA_LOGO else "🌤️", layout="wide")
+
+# ---------- Tampilan khusus Login & Register ----------
+GAYA_AUTH = """
+<style>
+.st-key-navbar, .st-key-kartu {border:1px solid rgba(128,128,128,.3); border-radius:10px;}
+.st-key-navbar {padding:12px 24px;}
+.st-key-kartu {padding:24px; box-shadow:0 2px 10px rgba(0,0,0,.08);}
+.st-key-kartu [data-testid="stForm"] {border:none; padding:0;}
+.merek {display:flex; align-items:center; gap:10px; font-size:26px; font-weight:700;}
+.merek img {height:42px;}
+.merek.besar {justify-content:center; font-size:36px; margin:24px 0 12px;}
+.merek.besar img {height:72px;}
+</style>
+"""
+
+
+def merek(kelas=""):
+    """Logo dan nama aplikasi. Memakai logo.png bila ada."""
+    if ADA_LOGO:
+        with open(LOGO, "rb") as f:
+            ikon = f'<img src="data:image/png;base64,{base64.b64encode(f.read()).decode()}" alt="logo">'
+    else:
+        ikon = "<span>🌤️</span>"
+    st.markdown(f'<div class="merek {kelas}">{ikon}<span>Cuaca Asikk</span></div>', unsafe_allow_html=True)
 
 
 @st.cache_data
@@ -30,6 +58,8 @@ def muat_daftar_kota_backend(path_csv="kota_contoh.csv"):
 
 
 # ---------- State ----------
+if "halaman" not in st.session_state:
+    st.session_state.halaman = "register"   # alur: register dulu, lalu login
 if "user" not in st.session_state:
     st.session_state.user = None
 if "riwayat" not in st.session_state:
@@ -47,51 +77,76 @@ if "kota_csv_terpilih" not in st.session_state:
     )
 
 
+def pindah(halaman):
+    st.session_state.halaman = halaman
+
+
 def tampilkan_halaman_auth():
-    """Menampilkan antarmuka Login dan Register jika pengguna belum masuk."""
-    _, tengah, _ = st.columns([1, 1.3, 1])
+    """Menampilkan halaman Register atau Login jika pengguna belum masuk."""
+    st.markdown(GAYA_AUTH, unsafe_allow_html=True)
+    di_login = st.session_state.halaman == "login"
+    with st.container(key="navbar"):
+        kiri, kanan = st.columns([6, 1], vertical_alignment="center")
+        with kiri:
+            merek()
+        kanan.button("Register" if di_login else "Login", type="primary", key="nav",
+                     on_click=pindah, args=("register" if di_login else "login",), width="stretch")
+
+    _, tengah, _ = st.columns([1, 1.1, 1])
     with tengah:
-        st.title("🌤️ CuacaAsikk")
-        st.caption("Masuk atau buat akun baru untuk menggunakan Perencana Perjalanan & Aktivitas Berbasis Cuaca.")
+        merek("besar")
+        with st.container(key="kartu"):
+            if di_login:
+                halaman_login()
+            else:
+                halaman_register()
 
-        tab_login, tab_register = st.tabs(["Masuk (Login)", "Daftar (Register)"])
 
-        with tab_login:
-            with st.form("form_login"):
-                username = st.text_input("Username")
-                password = st.text_input("Password", type="password")
-                submit_login = st.form_submit_button("Masuk", type="primary", use_container_width=True)
+def halaman_login():
+    pesan_sukses = st.session_state.pop("pesan_sukses", None)
+    if pesan_sukses:
+        st.success(pesan_sukses)
+    with st.form("form_login"):
+        username = st.text_input("Username")
+        password = st.text_input("Password", type="password")
+        submit_login = st.form_submit_button("LOG IN", type="primary", width="stretch")
 
-            if submit_login:
-                sukses, hasil_auth = auth.login_user(username, password)
-                if sukses:
-                    st.session_state.user = hasil_auth
-                    st.rerun()
-                else:
-                    st.error(hasil_auth)
+    if submit_login:
+        sukses, hasil_auth = auth.login_user(username, password)
+        if sukses:
+            st.session_state.user = hasil_auth
+            st.rerun()
+        else:
+            st.error(hasil_auth)
+    st.button("Belum punya akun? Register", type="tertiary", on_click=pindah, args=("register",))
 
-        with tab_register:
-            with st.form("form_register"):
-                nama_baru = st.text_input("Nama Lengkap")
-                username_baru = st.text_input("Username (minimal 4 karakter, tanpa spasi)")
-                password_baru = st.text_input("Password (minimal 6 karakter)", type="password")
-                konfirmasi_password = st.text_input("Konfirmasi Password", type="password")
-                submit_register = st.form_submit_button("Daftar Akun", type="primary", use_container_width=True)
 
-            if submit_register:
-                if password_baru != konfirmasi_password:
-                    st.error("Konfirmasi password tidak cocok.")
-                else:
-                    sukses, pesan = auth.register_user(username_baru, nama_baru, password_baru)
-                    if sukses:
-                        st.success(pesan)
-                    else:
-                        st.error(pesan)
+def halaman_register():
+    with st.form("form_register"):
+        nama_baru = st.text_input("Nama Lengkap")
+        username_baru = st.text_input("Username (minimal 4 karakter, tanpa spasi)")
+        password_baru = st.text_input("Password (minimal 6 karakter)", type="password")
+        konfirmasi_password = st.text_input("Konfirmasi Password", type="password")
+        submit_register = st.form_submit_button("REGISTER", type="primary", width="stretch")
+
+    if submit_register:
+        if password_baru != konfirmasi_password:
+            st.error("Konfirmasi password tidak cocok.")
+        else:
+            sukses, pesan = auth.register_user(username_baru, nama_baru, password_baru)
+            if sukses:
+                st.session_state.pesan_sukses = "Registrasi berhasil! Silakan login."
+                pindah("login")
+                st.rerun()
+            else:
+                st.error(pesan)
+    st.button("Already registered?", type="tertiary", on_click=pindah, args=("login",))
 
 
 def logout():
     """Membersihkan sesi pengguna saat keluar."""
     st.session_state.user = None
+    st.session_state.halaman = "login"
     st.session_state.hasil = None
     st.session_state.saran_ai = None
     st.session_state.riwayat = logika.Tumpukan()
@@ -101,6 +156,15 @@ def logout():
 if st.session_state.user is None:
     tampilkan_halaman_auth()
     st.stop()
+
+def ambil_rahasia(nama):
+    """Membaca nilai dari .streamlit/secrets.toml atau environment variable."""
+    try:
+        nilai = st.secrets.get(nama)
+    except Exception:
+        nilai = None
+    return nilai or os.environ.get(nama)
+
 
 def kembali():
     """Callback tombol Kembali: pop pencarian saat ini lalu muat pencarian sebelumnya."""
@@ -172,7 +236,17 @@ with st.sidebar:
         st.rerun()
         
 # ---------- Input ----------
-st.title("🌤️ Perencana Perjalanan & Aktivitas Berbasis Cuaca")
+if ADA_LOGO:
+    with open(LOGO, "rb") as f:
+        data_logo = base64.b64encode(f.read()).decode()
+    st.markdown(
+        f'<h1><img src="data:image/png;base64,{data_logo}" alt="logo" '
+        'style="height:1.3em; vertical-align:middle; margin-right:12px;">'
+        'Perencana Perjalanan &amp; Aktivitas Berbasis Cuaca</h1>',
+        unsafe_allow_html=True,
+    )
+else:
+    st.title("🌤️ Perencana Perjalanan & Aktivitas Berbasis Cuaca")
 st.write("Pilih kota dari daftar yang tersedia atau masukkan nama kota secara manual untuk melihat rencana harian dan perbandingan destinasi.")
 
 daftar_kota_backend = muat_daftar_kota_backend("kota_contoh.csv")
@@ -231,7 +305,7 @@ with tab[0]:
     df = pd.DataFrame(data)
     st.dataframe(df, hide_index=True, width="stretch")
     k1, k2 = st.columns(2)
-    with k1:   # Visualisasi 1: grafik garis suhu
+    with k1:   # Visualisasi 1: grafik garis suhu 
         g1 = go.Figure()
         g1.add_trace(go.Scatter(x=df["tanggal"], y=df["suhu_maks"], name="Suhu maks (°C)", mode="lines+markers"))
         g1.add_trace(go.Scatter(x=df["tanggal"], y=df["suhu_min"], name="Suhu min (°C)", mode="lines+markers"))
@@ -267,6 +341,20 @@ if peringkat:
     idx += 1
 
 with tab[idx]:
+    st.write("AI menerima data hasil olahan aplikasi (skor, rencana, peringkat) sebagai konteks.")
+    if st.button("Minta Saran AI"):
+        with st.spinner("Gemini menyusun saran..."):
+            try:
+                prompt = ai.susun_prompt(hasil["aktivitas"], rencana, peringkat)
+                st.session_state.saran_ai = ai.minta_saran(
+                    prompt, ambil_rahasia("GEMINI_API_KEY"), ambil_rahasia("GEMINI_MODEL") or ai.MODEL_BAWAAN)
+            except ai.GagalAI as e:
+                st.error(str(e))
+    if st.session_state.saran_ai:
+        st.markdown(st.session_state.saran_ai)
+idx += 1
+
+with tab[idx]:
     paket = {
         "dibuat": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "parameter": {
@@ -287,3 +375,5 @@ with tab[idx]:
     e2.download_button("Unduh Excel", ekspor.ke_excel(paket), "laporan_cuaca.xlsx",
                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     e3.download_button("Unduh JSON", ekspor.ke_json(paket), "laporan_cuaca.json", "application/json")
+
+    
