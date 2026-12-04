@@ -366,8 +366,7 @@ with tab[idx]:
     if not st.session_state.saran_ai:
         st.caption("Tip: buat Saran AI dulu agar masuk ke laporan.")
     
-    # Buat 4 kolom: 3 kolom kecil untuk tombol, 1 kolom besar sebagai ruang kosong di kanan
-    # Anda bisa menyesuaikan angka [1, 1.1, 1, 4] jika jaraknya dirasa masih kurang pas
+    # menyesuaikan angka [1, 1.1, 1, 4] jika jaraknya dirasa masih kurang pas
     e1, e2, e3, _ = st.columns([1, 1.1, 1, 4], gap="small")
     
     e1.download_button("Unduh PDF", ekspor.ke_pdf(paket), "laporan_cuaca.pdf", "application/pdf", use_container_width=True)
