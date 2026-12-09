@@ -57,6 +57,38 @@ def muat_daftar_kota_backend(path_csv="kota_contoh.csv"):
         return []
 
 
+FOLDER_APP = os.path.dirname(os.path.abspath(__file__))
+# Cari wisata.csv di folder app.py, folder kerja saat ini, lalu folder induknya
+KANDIDAT_WISATA = [
+    os.path.join(FOLDER_APP, "wisata.csv"),
+    os.path.join(os.getcwd(), "wisata.csv"),
+    os.path.join(os.path.dirname(FOLDER_APP), "wisata.csv"),
+]
+PATH_WISATA = next((p for p in KANDIDAT_WISATA if os.path.exists(p)), KANDIDAT_WISATA[0])
+
+
+def muat_wisata(path_csv=PATH_WISATA):
+    """Membaca daftar tempat wisata dari CSV: list of dictionary."""
+    if not os.path.exists(path_csv):
+        return []
+    try:
+        return pd.read_csv(path_csv).fillna("").to_dict("records")
+    except Exception:
+        return []
+
+
+@st.cache_data
+def muat_peta_kabupaten(path_csv="kota_contoh.csv"):
+    """Dictionary: nama kota/kecamatan (huruf kecil) -> kabupaten/kota."""
+    if not os.path.exists(path_csv):
+        return {}
+    try:
+        tabel = pd.read_csv(path_csv).fillna("")
+        return {str(r["kota"]).strip().lower(): r["kabupaten_kota"] for _, r in tabel.iterrows()}
+    except Exception:
+        return {}
+
+
 # ---------- State ----------
 if "halaman" not in st.session_state:
     st.session_state.halaman = "login"   
@@ -175,13 +207,14 @@ def kembali():
 
 
 def jalankan_pencarian(daftar_kota, jumlah_hari, aktivitas, dorong=True):
-    hasil_prakiraan, lokasi_kota, kesalahan = {}, {}, []
+    hasil_prakiraan, lokasi_kota, nama_input, kesalahan = {}, {}, {}, []
     for nama in daftar_kota:
         try:
             lokasi = cuaca.cari_koordinat(nama)
             label = f"{lokasi['nama']}" + (f", {lokasi['negara']}" if lokasi["negara"] else "")
             hasil_prakiraan[label] = cuaca.ambil_prakiraan(lokasi, jumlah_hari)
             lokasi_kota[label] = lokasi
+            nama_input[label] = nama
         except cuaca.GagalAmbilData as e:
             kesalahan.append(f"{nama}: {e}")
     for pesan in kesalahan:
@@ -189,7 +222,15 @@ def jalankan_pencarian(daftar_kota, jumlah_hari, aktivitas, dorong=True):
     if not hasil_prakiraan:
         st.session_state.hasil = None
         return
-    rencana = {k: logika.buat_rencana(p, aktivitas) for k, p in hasil_prakiraan.items()}
+    wisata, peta_kab = muat_wisata(), muat_peta_kabupaten()
+    if not wisata:
+        st.warning("File wisata.csv tidak ditemukan atau kosong. Sudah dicari di:\n\n"
+                   + "\n".join(f"- {p}" for p in dict.fromkeys(KANDIDAT_WISATA)))
+    rencana = {}
+    for k, p in hasil_prakiraan.items():
+        nama = nama_input[k]
+        rencana[k] = logika.tambah_wisata(
+            logika.buat_rencana(p, aktivitas), wisata, nama, peta_kab.get(nama.strip().lower(), ""))
     peringkat = logika.peringkat_kota(hasil_prakiraan, aktivitas) if len(hasil_prakiraan) > 1 else []
     st.session_state.hasil = {
         "prakiraan": hasil_prakiraan, "rencana": rencana, "peringkat": peringkat,
@@ -315,12 +356,13 @@ with tab[0]:
 
 with tab[1]:
     kota_r = st.selectbox("Kota", list(rencana), key="kota_rencana")
+    st.caption(f"Data wisata dimuat: {len(muat_wisata())} tempat (file: {PATH_WISATA})")
     df_r = pd.DataFrame(rencana[kota_r])
     st.dataframe(df_r, hide_index=True, width="stretch")
     terurut = logika.urut_gabung(rencana[kota_r], "skor", menurun=True)   # Merge sort
     st.subheader("Hari terbaik")
     for r in terurut[:3]:
-        st.write(f"**{r['tanggal']}**: {r['aktivitas']} (skor {r['skor']}) – bawa: {r['perlengkapan']}")
+        st.write(f"**{r['tanggal']}**: {r['aktivitas']} di **{r['wisata']}** (skor {r['skor']}) – bawa: {r['perlengkapan']}")
 
 idx = 2
 if peringkat:
@@ -373,5 +415,3 @@ with tab[idx]:
     e2.download_button("Unduh Excel", ekspor.ke_excel(paket), "laporan_cuaca.xlsx",
                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True)
     e3.download_button("Unduh JSON", ekspor.ke_json(paket), "laporan_cuaca.json", "application/json", use_container_width=True)
-
-    
