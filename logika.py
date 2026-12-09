@@ -161,3 +161,33 @@ def peringkat_kota(hasil_prakiraan, aktivitas_terpilih):
             "suhu_rata": round(sum((h["suhu_maks"] + h["suhu_min"]) / 2 for h in prakiraan) / len(prakiraan), 1),
         })
     return urut_gabung(daftar, "skor_rata", menurun=True)
+
+
+# ---------- Rekomendasi wisata ----------
+def tambah_wisata(rencana, daftar_tempat, kota, kabupaten=""):
+    """Menambahkan kunci 'wisata' ke tiap hari. Cari di kecamatan, lalu kabupaten, lalu seluruh DIY."""
+    k, kab = kota.strip().lower(), kabupaten.strip().lower()
+    tingkat = [[t for t in daftar_tempat if t["kota"].strip().lower() == k]]
+    if kab:   # kota ada di daftar DIY, jadi boleh memakai cadangan
+        tingkat.append([t for t in daftar_tempat if t["kabupaten"].strip().lower() == kab])
+        tingkat.append(list(daftar_tempat))
+
+    sudah = set()
+    for r in rencana:
+        dalam = r["aktivitas"].startswith("Aktivitas dalam ruangan")
+        pilihan, cadangan = None, None
+        for tempat in tingkat:
+            cocok = [t for t in tempat
+                     if (t["dalam_ruangan"] == "ya" if dalam else t["aktivitas"] == r["aktivitas"])]
+            if cocok and cadangan is None:
+                cadangan = cocok[0]
+            pilihan = next((t for t in cocok if t["nama"] not in sudah), None)
+            if pilihan:
+                break
+        pilihan = pilihan or cadangan
+        if pilihan:
+            sudah.add(pilihan["nama"])
+            r["wisata"] = f"{pilihan['nama']} ({pilihan['kabupaten']})"
+        else:
+            r["wisata"] = "-"
+    return rencana
