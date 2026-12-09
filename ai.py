@@ -1,6 +1,7 @@
 import requests
 
-MODEL_BAWAAN = "gemini-flash-latest"
+# Gunakan nama model spesifik yang stabil untuk REST API
+MODEL_BAWAAN = "gemini-2.5-flash"
 
 
 class GagalAI(Exception):
@@ -38,6 +39,10 @@ def susun_prompt(aktivitas, rencana_per_kota, peringkat):
 def minta_saran(prompt, kunci_api, model=MODEL_BAWAAN):
     if not kunci_api:
         raise GagalAI("API key Gemini belum diatur.")
+    
+    # Bersihkan spasi/enter tidak sengaja dari secrets.toml
+    kunci_api = kunci_api.strip()
+    
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     try:
         respons = requests.post(
@@ -48,12 +53,17 @@ def minta_saran(prompt, kunci_api, model=MODEL_BAWAAN):
         )
     except requests.exceptions.RequestException:
         raise GagalAI("Tidak dapat terhubung ke Gemini API.")
+    
     if respons.status_code == 429:
         raise GagalAI("Batas permintaan Gemini tercapai. Coba lagi beberapa saat.")
-    if respons.status_code in (400, 401, 403):
-        raise GagalAI("API key Gemini tidak valid atau tidak punya akses.")
     if respons.status_code != 200:
-        raise GagalAI(f"Gemini mengembalikan kesalahan {respons.status_code}.")
+        # Tampilkan pesan error asli dari Google agar mudah dilacak
+        try:
+            detail = respons.json().get("error", {}).get("message", respons.text)
+        except ValueError:
+            detail = respons.text
+        raise GagalAI(f"Gagal ({respons.status_code}): {detail}")
+        
     try:
         return respons.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
     except (KeyError, IndexError, ValueError):
