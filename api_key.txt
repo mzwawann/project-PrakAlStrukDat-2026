@@ -1,3 +1,1 @@
 https://aistudio.google.com
-
-GEMINI_API_KEY = "AQ.Ab8RN6J55rQB1zrtUr5tVKb3wY0bxE2XnV_aZQFaVjgAiF_QHQ"
