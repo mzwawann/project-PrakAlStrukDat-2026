@@ -1,7 +1,7 @@
 import requests
 
 # Gunakan nama model spesifik yang stabil untuk REST API
-MODEL_BAWAAN = "gemini-2.5-flash"
+MODEL_BAWAAN = "gemini-3.5-flash-lite"
 
 
 class GagalAI(Exception):
